@@ -456,17 +456,21 @@ func (s *Server) handleFacultyPage(pages map[string][]byte) http.HandlerFunc {
 
 func (s *Server) handleSitemap(w http.ResponseWriter, r *http.Request) {
 	site := s.siteURL(r)
-	today := time.Now().In(warsawLoc).Format("2006-01-02")
+	pages := s.siteDate
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")
 	entry := func(loc, lastmod string) {
+		if lastmod == "" {
+			fmt.Fprintf(&b, "  <url>\n    <loc>%s</loc>\n  </url>\n", html.EscapeString(loc))
+			return
+		}
 		fmt.Fprintf(&b, "  <url>\n    <loc>%s</loc>\n    <lastmod>%s</lastmod>\n  </url>\n", html.EscapeString(loc), lastmod)
 	}
-	entry(site+"/", today)
-	entry(site+"/o-watplan", today)
-	entry(site+allPlansAt, today)
+	entry(site+"/", pages)
+	entry(site+"/o-watplan", pages)
+	entry(site+allPlansAt, pages)
 	for _, g := range groupByFaculty(s.registry.List()) {
-		entry(site+facultyPath(g.code), today)
+		entry(site+facultyPath(g.code), pages)
 	}
 	plans := s.registry.List()
 	sort.Slice(plans, func(i, j int) bool { return plans[i].ID < plans[j].ID })
@@ -475,7 +479,7 @@ func (s *Server) handleSitemap(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			continue
 		}
-		lastmod := today
+		lastmod := ""
 		if t := readPlanTimes(data); t.HasModified {
 			lastmod = t.Modified.Format("2006-01-02")
 		}

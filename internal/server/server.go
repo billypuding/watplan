@@ -93,6 +93,7 @@ var (
 )
 
 type Server struct {
+	siteDate    string
 	registry    *config.Registry
 	store       *store.Store
 	updater     *updater.Updater
@@ -207,6 +208,7 @@ func (s *Server) Handler() (http.Handler, error) {
 		return nil, err
 	}
 	s.version = buildVersion(static.version)
+	s.siteDate = siteDate(time.Now())
 	appPage = bytes.Replace(appPage, []byte("<head>\n"), []byte("<head>\n"+`<meta name="watplan-version" content="`+html.EscapeString(s.version)+`">`+"\n"), 1)
 	if s.options.CDNURL != "" {
 		appPage = bytes.Replace(appPage, []byte("<head>\n"), []byte("<head>\n"+`<meta name="watplan-cdn" content="`+html.EscapeString(s.options.CDNURL)+`">`+"\n"), 1)

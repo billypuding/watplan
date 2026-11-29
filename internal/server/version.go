@@ -38,3 +38,24 @@ func buildVersion(assets string) string {
 	}
 	return v
 }
+
+func buildTime() (time.Time, bool) {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return time.Time{}, false
+	}
+	for _, s := range info.Settings {
+		if s.Key == "vcs.time" {
+			t, err := time.Parse(time.RFC3339, s.Value)
+			return t, err == nil
+		}
+	}
+	return time.Time{}, false
+}
+
+func siteDate(started time.Time) string {
+	if t, ok := buildTime(); ok {
+		return t.In(warsawLoc).Format("2006-01-02")
+	}
+	return started.In(warsawLoc).Format("2006-01-02")
+}

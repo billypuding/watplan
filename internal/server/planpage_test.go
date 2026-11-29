@@ -144,6 +144,13 @@ func TestSitemapAndRobots(t *testing.T) {
 			t.Errorf("sitemap bez %q", want)
 		}
 	}
+	today := time.Now().In(warsawLoc).Format("2006-01-02")
+	if want := "<loc>https://watplan.me/plany</loc>\n    <lastmod>" + siteDate(time.Now()) + "</lastmod>"; !strings.Contains(body, want) {
+		t.Errorf("sitemap: /plany bez daty wersji strony %q", want)
+	}
+	if siteDate(time.Now()) != today && strings.Count(body, "<lastmod>"+today+"</lastmod>") > 0 {
+		t.Error("sitemap wpisuje dzisiejszą datę zamiast prawdziwej daty zmiany")
+	}
 	if strings.Contains(body, "WCY26KY4S1") {
 		t.Error("sitemap zawiera grupę bez pobranego planu")
 	}
