@@ -23,7 +23,7 @@ var facultyNames = map[string]string{
 	"WEL": "Wydział Elektroniki",
 	"WIG": "Wydział Inżynierii Lądowej i Geodezji",
 	"WIM": "Wydział Inżynierii Mechanicznej",
-	"WLO": "Wydział Logistyki",
+	"WLO": "Wydział Bezpieczeństwa, Logistyki i Zarządzania",
 	"WML": "Wydział Mechatroniki, Uzbrojenia i Lotnictwa",
 	"WTC": "Wydział Nowych Technologii i Chemii",
 	"IOE": "Instytut Optoelektroniki",
@@ -63,7 +63,10 @@ func (s *Server) siteURL(r *http.Request) string {
 	return s.baseURL(r)
 }
 
-const maxTitle = 60
+const (
+	maxTitle       = 60
+	maxDescription = 160
+)
 
 func facultyCode(plan config.PlanConfig) string {
 	if plan.Faculty != "" {
@@ -89,6 +92,9 @@ func renderPlanPage(tpl []byte, plan config.PlanConfig, site string, ssr *ssrPag
 	faculty := html.EscapeString(facultyName(plan))
 	title := planTitle(plan)
 	desc := fmt.Sprintf("Plan zajęć grupy %s (%s WAT): dziś, tydzień i miesiąc, sale, prowadzący, eksport do kalendarza. Bez logowania.", id, faculty)
+	if utf8.RuneCountInString(html.UnescapeString(desc)) > maxDescription {
+		desc = fmt.Sprintf("Plan zajęć grupy %s (%s WAT): dziś, tydzień i miesiąc, sale, prowadzący, eksport do kalendarza. Bez logowania.", id, html.EscapeString(facultyCode(plan)))
+	}
 	ogTitle := fmt.Sprintf("Plan zajęć %s – %s", id, faculty)
 	canonical := site + "/plan/" + id
 	crumbs, _ := json.Marshal(map[string]any{
@@ -399,7 +405,7 @@ func cohortSections(b *strings.Builder, ids []string) {
 	b.WriteString("  </details>\n")
 }
 
-const maxFacultyTitle = 65
+const maxFacultyTitle = 70
 
 func facultyTitle(code, name string) string {
 	for _, t := range []string{
