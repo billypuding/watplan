@@ -16,8 +16,9 @@ import (
 )
 
 type healthBody struct {
-	OK     bool            `json:"ok"`
-	Checks map[string]bool `json:"checks"`
+	OK       bool            `json:"ok"`
+	Checks   map[string]bool `json:"checks"`
+	Degraded bool            `json:"degraded"`
 }
 
 func getHealth(t *testing.T, h http.Handler) (int, healthBody) {
@@ -75,8 +76,8 @@ func TestHealthFailures(t *testing.T) {
 		env.visit(t)
 		waitFor(t, func() bool { return env.apiHits.Load() == 1 && !env.srv.busy(refreshTestPlan) })
 		code, body := getHealth(t, env.handler)
-		if code != http.StatusServiceUnavailable || body.Checks["budget"] {
-			t.Fatalf("status %d, %+v", code, body)
+		if code != http.StatusOK || body.Checks["budget"] || !body.Degraded {
+			t.Fatalf("wyczerpany limit to nie awaria: status %d, %+v", code, body)
 		}
 	})
 }
