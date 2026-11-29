@@ -38,7 +38,7 @@ var (
 	canonicalRe   = regexp.MustCompile(`<link rel="canonical" href="[^"]*">`)
 	ogURLRe       = regexp.MustCompile(`<meta property="og:url" content="[^"]*">`)
 	viewRe        = regexp.MustCompile(`(<main id="view"[^>]*>)(</main>)`)
-	botRe         = regexp.MustCompile(`(?i)bot|crawl|spider|slurp|facebookexternalhit|embedly|preview`)
+	botRe         = regexp.MustCompile(`(?i)bot|crawl|spider|slurp|facebookexternalhit|embedly|preview|headless|lighthouse|python|curl|wget|scrapy|httpclient|okhttp|java/|axios|node-fetch|undici|puppeteer|playwright|phantomjs|selenium|externalagent`)
 )
 
 func isBot(r *http.Request) bool {

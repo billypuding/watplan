@@ -123,3 +123,20 @@ func TestRefreshWhenBudgetExhausted(t *testing.T) {
 		t.Fatalf("zapytań do proxy = %d, chcę 0", env.proxyHits.Load())
 	}
 }
+
+func TestVisitKeepsBudgetReserveForManualRefresh(t *testing.T) {
+	t.Setenv("PLANWAT_BUDGET_SCRAPER_DAILY", "10")
+	env := newRefreshEnv(t, gone, checkedAgo(time.Hour))
+	for i := 0; i < 7; i++ {
+		env.srv.updater.Usage().Record("scrapingant", 1, 0)
+	}
+	if got := env.visit(t); got != "none" {
+		t.Fatalf("wejście przy 7/10 zużytych: %q, chcę none (rezerwa dla ręcznego odświeżania)", got)
+	}
+	if env.apiHits.Load() != 0 {
+		t.Fatalf("zapytań do API = %d, chcę 0", env.apiHits.Load())
+	}
+	if got := env.refresh(t).Header().Get("X-Plan-Refresh"); got == "budget" {
+		t.Fatal("ręczne odświeżanie powinno korzystać z rezerwy")
+	}
+}

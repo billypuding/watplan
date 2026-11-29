@@ -413,7 +413,7 @@ func (s *Server) planData(w http.ResponseWriter, r *http.Request, plan config.Pl
 	}
 	if err == nil && s.options.OnDemand && s.updater != nil {
 		refresh := "none"
-		if s.checkOnVisit(plan, data, s.clientIP(r), isBot(r)) {
+		if s.checkOnVisit(plan, data, s.clientIP(r), isBot(r), r.Header.Get("User-Agent")) {
 			refresh = "background"
 		}
 		w.Header().Set("X-Plan-Refresh", refresh)
@@ -761,7 +761,20 @@ func (s *Server) startManual(plan config.PlanConfig, ip string) string {
 	return "background"
 }
 
-func (s *Server) checkOnVisit(plan config.PlanConfig, data []byte, ip string, bot bool) bool {
+func shortAgent(ua string) string {
+	ua = strings.Map(func(r rune) rune {
+		if r < 32 || r == 127 {
+			return -1
+		}
+		return r
+	}, ua)
+	if len(ua) > 90 {
+		ua = ua[:90]
+	}
+	return ua
+}
+
+func (s *Server) checkOnVisit(plan config.PlanConfig, data []byte, ip string, bot bool, ua string) bool {
 	if bot {
 		return false
 	}
@@ -778,10 +791,13 @@ func (s *Server) checkOnVisit(plan config.PlanConfig, data []byte, ip string, bo
 	if time.Since(s.lastVisit[plan.ID]) < minGap || s.busyLocked(plan.ID) {
 		return false
 	}
-	if !s.updater.FetchAllowed(false) || !s.checkIPs.allow(ip) {
+	if !s.updater.VisitFetchAllowed() || !s.checkIPs.allow(ip) {
 		return false
 	}
 	s.lastVisit[plan.ID] = time.Now()
+	if ua != "" {
+		log.Printf("plan %s: sprawdzanie przy wejściu (%s)", plan.ID, shortAgent(ua))
+	}
 	s.startLocked(plan, "sprawdzanie przy wejściu", s.updater.CheckPlan)
 	return true
 }

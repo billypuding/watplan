@@ -70,6 +70,13 @@ func (f *Fetcher) BudgetLeft(mode FetchMode) bool {
 	return scraperOK
 }
 
+func (f *Fetcher) BudgetShareLeft(share float64) bool {
+	if f == nil || f.scraper == nil || f.scraperBudget <= 0 {
+		return true
+	}
+	return float64(f.usage.Requests24h(f.scraper.provider)) < float64(f.scraperBudget)*share
+}
+
 func (f *Fetcher) Budget() map[string]BudgetStatus {
 	if f == nil {
 		return nil

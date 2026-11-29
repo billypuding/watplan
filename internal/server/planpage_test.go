@@ -157,7 +157,7 @@ func TestSitemapAndRobots(t *testing.T) {
 
 func TestBotsDoNotTriggerFetches(t *testing.T) {
 	env := newRefreshEnv(t, gone, checkedAgo(time.Hour))
-	for _, ua := range []string{"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "UptimeRobot/2.0", "Mozilla/5.0 (compatible; bingbot/2.0)"} {
+	for _, ua := range []string{"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)", "UptimeRobot/2.0", "Mozilla/5.0 (compatible; bingbot/2.0)", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36", "python-requests/2.32.3", "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)"} {
 		req := httptest.NewRequest(http.MethodGet, "/api/plan/"+refreshTestPlan, nil)
 		req.Header.Set("User-Agent", ua)
 		rec := httptest.NewRecorder()

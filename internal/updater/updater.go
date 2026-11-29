@@ -529,6 +529,15 @@ func (u *Updater) FetchAllowed(manual bool) bool {
 	return u.fetcher.BudgetLeft(wat.FetchAuto)
 }
 
+const visitBudgetShare = 0.7
+
+func (u *Updater) VisitFetchAllowed() bool {
+	if u == nil || u.fetcher == nil {
+		return true
+	}
+	return u.fetcher.BudgetShareLeft(visitBudgetShare) && u.fetcher.BudgetLeft(wat.FetchAuto)
+}
+
 func (u *Updater) Budget() map[string]wat.BudgetStatus {
 	if u == nil || u.fetcher == nil {
 		return nil
