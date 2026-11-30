@@ -332,10 +332,6 @@ func (f *Fetcher) Blocked(targetUrl string) bool {
 
 func (f *Fetcher) FetchPage(targetUrl string, prev Validators) ([]byte, Validators, error) {
 	body, got, err := f.fetchPage(targetUrl, prev, FetchAuto)
-	if errors.Is(err, ErrUnreachable) && f.tlsProxy != nil {
-		log.Printf("fetch %s: %v, próbuję przez %s", targetUrl, err, f.tlsProxy.provider())
-		body, got, err = f.fetchPage(targetUrl, prev, FetchViaProxy)
-	}
 	f.noteResult(hostOf(targetUrl), err)
 	return body, got, err
 }
