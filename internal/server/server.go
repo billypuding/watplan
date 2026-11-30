@@ -111,6 +111,7 @@ type Server struct {
 	lastEnsure  map[string]time.Time
 	ensureErr   map[string]error
 	inflight    map[string]bool
+	manual      map[string]error
 	rooms       roomsCache
 	semester    semesterCache
 	dbMu        sync.RWMutex
@@ -158,6 +159,7 @@ func NewServer(registry *config.Registry, store *store.Store, updater *updater.U
 		pushIPs:     newRateLimiter(orDefault(options.PushPerHour, defaultPushPerHour), time.Hour),
 		lastEnsure:  make(map[string]time.Time),
 		ensureErr:   make(map[string]error),
+		manual:      make(map[string]error),
 		inflight:    make(map[string]bool),
 	}
 	store.OnSave(s.rooms.update)
@@ -610,6 +612,10 @@ func (s *Server) baseURL(r *http.Request) string {
 }
 
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		s.handleRefreshState(w, r)
+		return
+	}
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "wymagana metoda POST")
 		return
@@ -655,6 +661,24 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		status = refresh
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": status})
+}
+
+func (s *Server) handleRefreshState(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("plan")
+	s.mu.Lock()
+	state := "none"
+	err, ran := s.manual[id]
+	switch {
+	case s.busyLocked(id):
+		state = "pending"
+	case ran && err != nil:
+		state = "failed"
+	case ran:
+		state = "done"
+	}
+	s.mu.Unlock()
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]string{"state": state})
 }
 
 func readPlanTimes(data []byte) updater.PlanTimes {
@@ -759,7 +783,14 @@ func (s *Server) startManual(plan config.PlanConfig, ip string) string {
 		return "limited"
 	}
 	s.reserveRefreshLocked(plan.ID)
-	s.startLocked(plan, "ręczne odświeżanie", s.updater.UpdateManual)
+	delete(s.manual, plan.ID)
+	s.startLocked(plan, "ręczne odświeżanie", func(p config.PlanConfig) error {
+		err := s.updater.UpdateManual(p)
+		s.mu.Lock()
+		s.manual[p.ID] = err
+		s.mu.Unlock()
+		return err
+	})
 	return "background"
 }
 

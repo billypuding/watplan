@@ -380,3 +380,37 @@ func TestVisitUsesFacultyIndex(t *testing.T) {
 		t.Fatalf("po kolejnych wejściach: indeks %d, plan %d; chcę 1 i 0", indexHits.Load(), planHits.Load())
 	}
 }
+
+func (e *refreshEnv) refreshState(t *testing.T) string {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	e.handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/refresh?plan="+refreshTestPlan, nil))
+	var got struct {
+		State string `json:"state"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("GET stanu odświeżania: %v (%s)", err, rec.Body.String())
+	}
+	return got.State
+}
+
+func TestRefreshStateReportsFailure(t *testing.T) {
+	release := make(chan struct{})
+	env := newRefreshEnv(t, func(w http.ResponseWriter, _ *http.Request) {
+		<-release
+		w.WriteHeader(http.StatusInternalServerError)
+	}, checkedAgo(time.Hour))
+
+	if got := env.refreshState(t); got != "none" {
+		t.Fatalf("stan przed odświeżaniem = %q, chcę none", got)
+	}
+	env.refresh(t)
+	if got := env.refreshState(t); got != "pending" {
+		t.Fatalf("stan w trakcie = %q, chcę pending", got)
+	}
+	close(release)
+	waitFor(t, func() bool { return !env.srv.busy(refreshTestPlan) })
+	if got := env.refreshState(t); got != "failed" {
+		t.Fatalf("stan po błędzie = %q, chcę failed", got)
+	}
+}

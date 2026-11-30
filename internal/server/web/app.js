@@ -1228,6 +1228,21 @@ async function postRefresh(planId) {
     return { plan: data, state, checked };
 }
 
+const MANUAL_POLL_MS = 1500;
+const MANUAL_WAIT_MS = 60000;
+
+async function waitManual(planId) {
+    for (let waited = 0; waited < MANUAL_WAIT_MS; waited += MANUAL_POLL_MS) {
+        await sleep(MANUAL_POLL_MS);
+        if (currentPlanId !== planId) return 'left';
+        try {
+            const { state } = await fetchJSON('/api/refresh?plan=' + encodeURIComponent(planId));
+            if (state !== 'pending') return state;
+        } catch (_) { }
+    }
+    return 'timeout';
+}
+
 let activeWatch = null;
 
 async function watchRefresh(planId, baseline, quiet = false, checks = REFRESH_CHECKS_MS) {
@@ -1289,10 +1304,19 @@ async function refreshServer() {
             return;
         }
         setNotice(state === 'pending' ? 'Sprawdzam plan...' : 'Odświeżanie w tle...', false);
-        const outcome = await watchRefresh(planId, plan);
-        if (outcome === 'same') setNotice('Plan aktualny', false);
-        else if (outcome === 'changed') setNotice('Plan zaktualizowany', false);
-        else if (outcome === 'timeout') setNotice('Odświeżanie trwa dłużej niż zwykle, spróbuj ponownie później', true);
+        const result = await waitManual(planId);
+        if (result === 'left') return;
+        if (result === 'failed') {
+            setNotice('Nie udało się pobrać planu z WAT. Pokazuję zapisany plan.', true);
+            return;
+        }
+        if (result === 'timeout') {
+            setNotice('Odświeżanie trwa dłużej niż zwykle, spróbuj ponownie później', true);
+            return;
+        }
+        const fresh = await loadPlan(true);
+        if (currentPlanId !== planId) return;
+        setNotice(fresh && plan && eventsKey(fresh) !== eventsKey(plan) ? 'Plan zaktualizowany' : 'Plan aktualny', false);
     } catch (err) {
         setNotice(errorText(err), true);
     } finally {
