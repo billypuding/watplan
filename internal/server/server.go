@@ -920,13 +920,13 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"fetch":  s.options.Offline || s.updater.FetchHealthy(maxAge),
 		"budget": s.options.Offline || s.updater.FetchAllowed(false),
 	}
-	ok := checks["data"] && checks["db"] && checks["fetch"]
+	ok := checks["data"] && checks["db"]
 	status := http.StatusOK
 	if !ok {
 		status = http.StatusServiceUnavailable
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, status, map[string]any{"ok": ok, "degraded": !checks["budget"], "checks": checks})
+	writeJSON(w, status, map[string]any{"ok": ok, "degraded": !checks["budget"] || !checks["fetch"], "checks": checks})
 }
 
 func (s *Server) dbStatus() map[string]any {
