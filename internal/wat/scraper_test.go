@@ -175,3 +175,45 @@ func TestScrapingAntUnreachableIsNotGone(t *testing.T) {
 		t.Fatalf("seria błędów %d, chcę co najmniej %d (alert o niedziałającym pobieraniu)", n, failureSeries)
 	}
 }
+
+func TestScrapingAntUnreachableFallsBackToProxy(t *testing.T) {
+	var apiCalls atomic.Int64
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		apiCalls.Add(1)
+		w.Header().Set("Server", "uvicorn")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"detail":"This site can’t be reached"}`))
+	}))
+	defer api.Close()
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte("<html>plan</html>"))
+	}))
+	defer target.Close()
+
+	t.Setenv("PLANWAT_PROXY", "")
+	t.Setenv("PLANWAT_PROXY_HOST", startTestProxy(t))
+	t.Setenv("PLANWAT_PROXY_USER", "resi_abc")
+	t.Setenv("PLANWAT_PROXY_PASS", "secret")
+	t.Setenv("PLANWAT_FETCH_INTERVAL", "0")
+	t.Setenv("PLANWAT_SCRAPER_PROVIDER", "scrapingant")
+	t.Setenv("PLANWAT_SCRAPER_KEY", "test-key")
+	t.Setenv("PLANWAT_SCRAPER_API_URL", api.URL)
+	f, err := NewFetcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _, err := f.FetchPage(target.URL, Validators{})
+	if err != nil {
+		t.Fatalf("err = %v, chcę planu przez proxy", err)
+	}
+	if string(body) != "<html>plan</html>" {
+		t.Fatalf("body = %q", body)
+	}
+	if apiCalls.Load() != 1 {
+		t.Fatalf("%d zapytań do scrapera, chcę 1", apiCalls.Load())
+	}
+	if used := f.usage.Requests24h(f.tlsProxy.provider()); used != 1 {
+		t.Fatalf("proxy użyte %d razy, chcę 1", used)
+	}
+}
