@@ -41,6 +41,8 @@ var ErrNotModified = errors.New("strona bez zmian od ostatniego pobrania")
 
 var ErrGone = errors.New("strony już nie ma (404/410)")
 
+var ErrUnreachable = errors.New("strona WAT jest nieosiągalna")
+
 type Validators struct {
 	ETag         string
 	LastModified string
@@ -452,7 +454,7 @@ func (f *Fetcher) proxyRejection(err error) (string, bool) {
 }
 
 func retryable(err error) bool {
-	if errors.Is(err, ErrBlocked) || errors.Is(err, ErrProxy) || errors.Is(err, ErrNotModified) || errors.Is(err, ErrBudget) {
+	if errors.Is(err, ErrBlocked) || errors.Is(err, ErrProxy) || errors.Is(err, ErrNotModified) || errors.Is(err, ErrBudget) || errors.Is(err, ErrUnreachable) {
 		return false
 	}
 	var se *statusError
@@ -590,6 +592,9 @@ func (f *Fetcher) fetchBody(targetUrl string, prev Validators, mode FetchMode) (
 				return fetched{}, f.proxyBlockedByWAF(used, fmt.Sprintf("HTTP %d", resp.StatusCode))
 			}
 			return fetched{}, fmt.Errorf("%w (status %d)", ErrBlocked, resp.StatusCode)
+		}
+		if useScraper && f.scraper.provider == "scrapingant" && resp.StatusCode == http.StatusNotFound {
+			return fetched{}, fmt.Errorf("%w (%s nie może połączyć się z %s)", ErrUnreachable, f.scraper.provider, hostOf(targetUrl))
 		}
 		if used != nil {
 			f.proxyWorked(used)

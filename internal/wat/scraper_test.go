@@ -136,3 +136,42 @@ func TestScrapingAntTargetStatus(t *testing.T) {
 		t.Fatalf("200 strony przez API: err = %v, body = %q", err, body)
 	}
 }
+
+func TestScrapingAntUnreachableIsNotGone(t *testing.T) {
+	var calls atomic.Int64
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Server", "uvicorn")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte(`{"detail":"This site can’t be reached"}`))
+	}))
+	defer api.Close()
+
+	t.Setenv("PLANWAT_PROXY", "")
+	t.Setenv("PLANWAT_PROXY_HOST", "")
+	t.Setenv("PLANWAT_FETCH_INTERVAL", "0")
+	t.Setenv("PLANWAT_SCRAPER_PROVIDER", "scrapingant")
+	t.Setenv("PLANWAT_SCRAPER_KEY", "test-key")
+	t.Setenv("PLANWAT_SCRAPER_API_URL", api.URL)
+	f, err := NewFetcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = f.FetchPage("https://wlo.example.test/plan.htm", Validators{})
+	if !errors.Is(err, ErrUnreachable) || errors.Is(err, ErrGone) {
+		t.Fatalf("err = %v, chcę ErrUnreachable, nie ErrGone", err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("%d zapytań, chcę 1 (bez ponawiania)", calls.Load())
+	}
+	for i := 0; i < failureSeries; i++ {
+		f.FetchPage("https://wlo.example.test/plan.htm", Validators{})
+	}
+	f.seriesMu.Lock()
+	n := f.failures["wlo.example.test"]
+	f.seriesMu.Unlock()
+	if n < failureSeries {
+		t.Fatalf("seria błędów %d, chcę co najmniej %d (alert o niedziałającym pobieraniu)", n, failureSeries)
+	}
+}
