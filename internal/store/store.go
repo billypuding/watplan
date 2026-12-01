@@ -254,6 +254,29 @@ func (s *Store) AddHistory(id string, change model.Change, keep int) error {
 	if keep > 0 && len(list) > keep {
 		list = list[:keep]
 	}
+	return s.writeHistoryLocked(id, list)
+}
+
+func (s *Store) DropHistory(id string, drop func(model.Change) bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	list, err := s.readHistory(id)
+	if err != nil {
+		return nil
+	}
+	kept := list[:0]
+	for _, c := range list {
+		if !drop(c) {
+			kept = append(kept, c)
+		}
+	}
+	if len(kept) == len(list) {
+		return nil
+	}
+	return s.writeHistoryLocked(id, kept)
+}
+
+func (s *Store) writeHistoryLocked(id string, list []model.Change) error {
 	data, err := json.Marshal(list)
 	if err != nil {
 		return err

@@ -333,6 +333,10 @@ func (u *Updater) updateLockedMode(cfg config.PlanConfig, mode wat.FetchMode) (r
 	}
 
 	events, _ = wat.ResolveTeachers(events, dir)
+	if wat.Garbled(events) && !wat.Garbled(old.Events) {
+		u.markSuspect(cfg.ID, fmt.Sprintf("plan %s w nowym odczycie ma uszkodzone polskie znaki", cfg.ID))
+		return updateResult{}, fmt.Errorf("nowy odczyt z uszkodzonymi znakami, zostawiam poprzednie dane")
+	}
 	if len(events) == 0 {
 		if len(old.Events) > 0 {
 			u.markSuspect(cfg.ID, fmt.Sprintf("plan %s w nowym odczycie nie ma żadnych zajęć (wcześniej %d)", cfg.ID, len(old.Events)))
@@ -400,6 +404,11 @@ func (u *Updater) updateLockedMode(cfg config.PlanConfig, mode wat.FetchMode) (r
 		return updateResult{}, fmt.Errorf("zapis: %w", err)
 	}
 	u.clearSuspect(cfg.ID)
+	if reparse {
+		if err := u.store.DropHistory(cfg.ID, func(c model.Change) bool { return wat.Garbled(c) }); err != nil {
+			log.Printf("plan %s: czyszczenie historii zmian: %v", cfg.ID, err)
+		}
+	}
 	if !change.Empty() {
 		if err := u.store.AddHistory(cfg.ID, change, historyKeep); err != nil {
 			log.Printf("plan %s: zapis historii zmian: %v", cfg.ID, err)

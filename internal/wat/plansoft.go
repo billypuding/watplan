@@ -1,6 +1,7 @@
 package wat
 
 import (
+	"encoding/json"
 	"regexp"
 	"sort"
 	"strings"
@@ -35,7 +36,15 @@ func shortTeachers(events []model.Event) bool {
 	return false
 }
 
+func Garbled(v any) bool {
+	data, err := json.Marshal(v)
+	return err == nil && strings.ContainsRune(string(data), unicode.ReplacementChar)
+}
+
 func NeedsReparse(plan model.Plan) bool {
+	if Garbled(plan.Events) {
+		return true
+	}
 	if plan.Parser >= ParserVersion {
 		return false
 	}

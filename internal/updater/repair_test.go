@@ -3,6 +3,7 @@ package updater
 import (
 	"context"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -162,5 +163,70 @@ func TestRepairRetriesFailedPlansLater(t *testing.T) {
 	}
 	if wat.Misparsed(loadPlan(t, st, broken.ID).Events) {
 		t.Fatal("plan nadal zepsuty po ponowieniu")
+	}
+}
+
+func TestGarbledPlanIsRepairedSilently(t *testing.T) {
+	var body atomic.Value
+	body.Store(planHTML(10))
+	u, st, cfg := newTestUpdater(t, &body)
+	broken := model.Plan{
+		FetchedAt:  "2026-11-20 10:00:00",
+		ModifiedAt: "2026-11-01 08:00:00",
+		Parser:     wat.ParserVersion,
+		ETag:       `"stary"`,
+		Events:     []model.Event{{Date: "2026-01-05", Start: "08:00", End: "09:35", Subject: "Materia�oznawstwo"}},
+	}
+	if err := st.Save(cfg.ID, broken); err != nil {
+		t.Fatal(err)
+	}
+	good := model.Change{At: "2026-11-10 10:00:00", Added: []model.Event{{Subject: "Fizyka"}}}
+	bad := model.Change{At: "2026-11-30 21:36:21", Added: []model.Event{{Subject: "Materia�oznawstwo"}}}
+	if err := st.AddHistory(cfg.ID, good, 40); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.AddHistory(cfg.ID, bad, 40); err != nil {
+		t.Fatal(err)
+	}
+	if !wat.NeedsReparse(broken) {
+		t.Fatal("plan z uszkodzonymi znakami nie trafił do naprawy")
+	}
+	var notified atomic.Int32
+	u.OnChange(func(config.PlanConfig, model.Change) { notified.Add(1) })
+
+	if err := u.Update(cfg); err != nil {
+		t.Fatal(err)
+	}
+	plan := loadPlan(t, st, cfg.ID)
+	if wat.Garbled(plan.Events) || len(plan.Events) != 10 {
+		t.Fatalf("po naprawie: uszkodzony %v, zajęć %d", wat.Garbled(plan.Events), len(plan.Events))
+	}
+	h, _ := st.History(cfg.ID)
+	if len(h) != 1 || h[0].At != good.At {
+		t.Fatalf("historia po naprawie: %+v, chcę tylko wpis z %s", h, good.At)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if notified.Load() != 0 {
+		t.Fatal("naprawa znaków wysłała powiadomienie")
+	}
+}
+
+func TestGarbledFetchKeepsGoodPlan(t *testing.T) {
+	var body atomic.Value
+	body.Store(planHTML(10))
+	u, st, cfg := newTestUpdater(t, &body)
+	if err := u.Update(cfg); err != nil {
+		t.Fatal(err)
+	}
+	body.Store(strings.ReplaceAll(planHTML(10), "Przedmiot", "Przedmi�t"))
+	if err := u.Update(cfg); err == nil {
+		t.Fatal("odczyt z uszkodzonymi znakami przyjęty bez błędu")
+	}
+	plan := loadPlan(t, st, cfg.ID)
+	if wat.Garbled(plan.Events) {
+		t.Fatal("uszkodzony odczyt nadpisał dobry plan")
+	}
+	if h, _ := st.History(cfg.ID); len(h) != 0 {
+		t.Fatalf("uszkodzony odczyt zapisał historię: %d wpisów", len(h))
 	}
 }
