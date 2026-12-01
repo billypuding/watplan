@@ -17,8 +17,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"golang.org/x/net/html/charset"
+	"golang.org/x/text/encoding/charmap"
 
 	"github.com/billypuding/watplan/internal/alert"
 )
@@ -244,11 +246,22 @@ func decodeHTML(raw []byte, contentType string) ([]byte, error) {
 	if len(raw) == 0 || bytes.HasPrefix(raw, []byte("%PDF")) {
 		return raw, nil
 	}
-	reader, err := charset.NewReader(bytes.NewReader(raw), contentType)
+	enc, name, certain := charset.DetermineEncoding(raw, contentType)
+	if name == "utf-8" && !utf8.Valid(raw) || name == "windows-1252" && !certain {
+		enc, name = charmap.Windows1250, "windows-1250"
+		if declared, meta, _ := charset.DetermineEncoding(raw, "text/html"); meta != "utf-8" && meta != "windows-1252" {
+			enc, name = declared, meta
+		}
+		log.Printf("strona w innym kodowaniu niż podane (Content-Type %q), dekoduję jako %s", contentType, name)
+	}
+	body, err := enc.NewDecoder().Bytes(raw)
 	if err != nil {
 		return nil, err
 	}
-	return io.ReadAll(reader)
+	if bytes.ContainsRune(body, utf8.RuneError) {
+		log.Printf("strona ma uszkodzone znaki już w odpowiedzi (Content-Type %q)", contentType)
+	}
+	return body, nil
 }
 
 func hostOf(rawURL string) string {

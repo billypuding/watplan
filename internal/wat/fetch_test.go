@@ -197,3 +197,29 @@ func TestFetchRequestsAndDecodesGzip(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeHTMLMislabeledWindows1250(t *testing.T) {
+	text := "Materia\xb3oznawstwo, \x8croda, in\xbf."
+	cases := map[string]string{
+		"meta":       "<html><head><meta charset=\"windows-1250\"></head><body>" + text + "</body></html>",
+		"bez meta":   "<html><body>" + text + "</body></html>",
+		"iso-8859-2": "<html><head><meta charset=\"iso-8859-2\"></head><body>Materia\xb3oznawstwo, \xa6roda, in\xbf.</body></html>",
+	}
+	for name, page := range cases {
+		t.Run(name, func(t *testing.T) {
+			body, err := decodeHTML([]byte(page), "text/html; charset=utf-8")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(body), "Materiałoznawstwo, Środa, inż.") {
+				t.Fatalf("body = %q", body)
+			}
+		})
+	}
+	utf := "<html><body>Materiałoznawstwo</body></html>"
+	for _, ct := range []string{"text/html; charset=utf-8", "text/html", ""} {
+		if body, _ := decodeHTML([]byte(utf), ct); string(body) != utf {
+			t.Fatalf("poprawny UTF-8 (%q) zmieniony: %q", ct, body)
+		}
+	}
+}
