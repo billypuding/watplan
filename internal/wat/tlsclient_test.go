@@ -286,3 +286,23 @@ func TestTLSProxyDecodesEveryEncoding(t *testing.T) {
 		}
 	}
 }
+
+func TestTLSProxyDecodesWindows1250(t *testing.T) {
+	page := []byte("<html><head><meta http-equiv=\"Content-Type\" content=\"text/html; charset=windows-1250\"></head><body>Materia\xb3oznawstwo, \x8croda, in\xbf.</body></html>")
+	for name, header := range map[string]string{"nagłówek": "text/html; charset=windows-1250", "meta": "text/html"} {
+		t.Run(name, func(t *testing.T) {
+			target := httptest.NewServer(stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, _ *stdhttp.Request) {
+				w.Header().Set("Content-Type", header)
+				w.Write(page)
+			}))
+			defer target.Close()
+			body, _, err := newTestTLSProxyClient(t).fetch(target.URL, Validators{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(body), "Materiałoznawstwo, Środa, inż.") {
+				t.Fatalf("body = %q", body)
+			}
+		})
+	}
+}

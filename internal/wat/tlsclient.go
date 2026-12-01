@@ -232,6 +232,10 @@ func (c *tlsProxyClient) do(target string, prev Validators) ([]byte, Validators,
 	if len(body) == 0 {
 		return nil, Validators{}, fmt.Errorf("%w: pusta odpowiedź", ErrProxy)
 	}
+	body, err = decodeHTML(body, resp.Header.Get("Content-Type"))
+	if err != nil {
+		return nil, Validators{}, err
+	}
 	if isWAFBlockBody(body) {
 		return nil, Validators{}, fmt.Errorf("%w (tls-client)", ErrBlocked)
 	}

@@ -240,6 +240,17 @@ func NewFetcher() (*Fetcher, error) {
 	return f, nil
 }
 
+func decodeHTML(raw []byte, contentType string) ([]byte, error) {
+	if len(raw) == 0 || bytes.HasPrefix(raw, []byte("%PDF")) {
+		return raw, nil
+	}
+	reader, err := charset.NewReader(bytes.NewReader(raw), contentType)
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(reader)
+}
+
 func hostOf(rawURL string) string {
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -611,11 +622,7 @@ func (f *Fetcher) fetchBody(targetUrl string, prev Validators, mode FetchMode) (
 	if len(raw) == 0 || bytes.HasPrefix(raw, []byte("%PDF")) {
 		return fetched{data: raw, validators: got}, nil
 	}
-	reader, err := charset.NewReader(bytes.NewReader(raw), resp.Header.Get("Content-Type"))
-	if err != nil {
-		return fetched{}, err
-	}
-	body, err := io.ReadAll(reader)
+	body, err := decodeHTML(raw, resp.Header.Get("Content-Type"))
 	if err != nil {
 		return fetched{}, err
 	}
