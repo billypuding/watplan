@@ -210,6 +210,9 @@ func (c *tlsProxyClient) do(target string, prev Validators) ([]byte, Validators,
 	resp, err := c.client.Do(req)
 	defer c.record(target, resp, err)
 	if err != nil {
+		if strings.Contains(err.Error(), "Proxy responded with non 200 code") {
+			return nil, Validators{}, fmt.Errorf("%w: %v", ErrProxy, withoutRequestURL(err))
+		}
 		return nil, Validators{}, err
 	}
 	defer resp.Body.Close()

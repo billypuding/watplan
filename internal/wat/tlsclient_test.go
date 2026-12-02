@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"compress/zlib"
+	"encoding/base64"
 	"errors"
 	"io"
 	"net"
@@ -304,5 +305,43 @@ func TestTLSProxyDecodesWindows1250(t *testing.T) {
 				t.Fatalf("body = %q", body)
 			}
 		})
+	}
+}
+
+func TestTLSProxyGatewayErrorRotatesSession(t *testing.T) {
+	var mu sync.Mutex
+	var sessions []string
+	srv := httptest.NewServer(stdhttp.HandlerFunc(func(w stdhttp.ResponseWriter, r *stdhttp.Request) {
+		user := ""
+		if auth := r.Header.Get("Proxy-Authorization"); strings.HasPrefix(auth, "Basic ") {
+			if raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(auth, "Basic ")); err == nil {
+				user, _, _ = strings.Cut(string(raw), ":")
+			}
+		}
+		mu.Lock()
+		sessions = append(sessions, user)
+		mu.Unlock()
+		stdhttp.Error(w, "bad gateway", stdhttp.StatusBadGateway)
+	}))
+	defer srv.Close()
+	t.Setenv("PLANWAT_PROXY_HOST", strings.TrimPrefix(srv.URL, "http://"))
+	t.Setenv("PLANWAT_PROXY_USER", "resi_abc")
+	t.Setenv("PLANWAT_PROXY_PASS", "secret")
+	c, err := newTLSProxyClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, err = c.fetch("https://wlo.example.test/plan.htm", Validators{})
+	if !errors.Is(err, ErrProxy) {
+		t.Fatalf("err = %v, chcę ErrProxy", err)
+	}
+	if retryable(err) {
+		t.Fatal("błąd bramki proxy ponawiany na tej samej sesji")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(sessions) != 2 || sessions[0] == sessions[1] || !strings.Contains(sessions[0], "-sessid-") {
+		t.Fatalf("sesje = %q, chcę dwie różne", sessions)
 	}
 }
