@@ -71,7 +71,7 @@ func TestTLSProxyURL(t *testing.T) {
 	if u.Scheme != "http" || u.Host != "pr.oxylabs.io:7777" {
 		t.Fatalf("proxy = %q", u)
 	}
-	if u.User.Username() != "customer-resi_abc-cc-PL-sessid-abc123-sesstime-1440" {
+	if u.User.Username() != "customer-resi_abc-cc-PL-sessid-abc123-sesstime-10" {
 		t.Fatalf("username = %q", u.User.Username())
 	}
 	if pass, _ := u.User.Password(); pass != "p@ss" {

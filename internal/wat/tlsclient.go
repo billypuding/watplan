@@ -71,7 +71,7 @@ func newTLSProxyClient() (*tlsProxyClient, error) {
 	return c, nil
 }
 
-const proxySessionMinutes = "1440"
+const proxySessionMinutes = "10"
 
 func (c *tlsProxyClient) proxyURL() string {
 	c.mu.RLock()
