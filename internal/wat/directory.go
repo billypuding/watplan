@@ -58,7 +58,7 @@ func ResolveTeachers(events []model.Event, d *Directory) ([]model.Event, int) {
 	var out []model.Event
 	changed := 0
 	for i, e := range events {
-		parts := strings.Split(e.Teacher, ", ")
+		parts := splitTeachers(e.Teacher)
 		hit := false
 		for j, t := range parts {
 			if name, ok := d.Resolve(t); ok {

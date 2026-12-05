@@ -10,7 +10,7 @@ import (
 	"github.com/billypuding/watplan/internal/model"
 )
 
-const ParserVersion = 3
+const ParserVersion = 4
 
 var misparsedRoomRe = regexp.MustCompile(`\b[A-Z]{3}\d{2}[A-Z]{2}\d[A-Z]\d\b|\b\d[Pp][Ll]/\d+[Kk][Pp]\b`)
 
@@ -25,9 +25,21 @@ func Misparsed(events []model.Event) bool {
 	return false
 }
 
+func splitTeachers(field string) []string {
+	var out []string
+	for _, part := range strings.Split(field, ", ") {
+		for _, t := range strings.Split(part, ";") {
+			if t = strings.TrimSpace(t); t != "" {
+				out = append(out, t)
+			}
+		}
+	}
+	return out
+}
+
 func shortTeachers(events []model.Event) bool {
 	for _, e := range events {
-		for _, t := range strings.Split(e.Teacher, ", ") {
+		for _, t := range splitTeachers(e.Teacher) {
 			if shortTeacherRe.MatchString(t) {
 				return true
 			}
@@ -48,7 +60,7 @@ func NeedsReparse(plan model.Plan) bool {
 	if plan.Parser >= ParserVersion {
 		return false
 	}
-	return Misparsed(plan.Events) || plan.Parser == 2 && shortTeachers(plan.Events)
+	return Misparsed(plan.Events) || plan.Parser >= 2 && shortTeachers(plan.Events)
 }
 
 var (
@@ -164,8 +176,76 @@ func (ix *teacherIndex) byAbbreviation(abbr string) (string, bool) {
 	if name, ok, ambiguous := matchAbbreviation(chunks, names, false); ok || ambiguous {
 		return name, ok
 	}
-	name, ok, _ := matchAbbreviation(chunks, names, true)
-	return name, ok
+	if name, ok, ambiguous := matchAbbreviation(chunks, names, true); ok || ambiguous {
+		return name, ok
+	}
+	return matchSegments(abbr, names)
+}
+
+func (ix *teacherIndex) byAbbreviations(field string) string {
+	parts := strings.Split(field, ";")
+	if len(parts) == 1 {
+		if name, ok := ix.byAbbreviation(field); ok {
+			return name
+		}
+		return field
+	}
+	var out []string
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if name, ok := ix.byAbbreviation(p); ok {
+			p = name
+		}
+		out = append(out, p)
+	}
+	return strings.Join(out, ", ")
+}
+
+func matchSegments(abbr string, names []string) (string, bool) {
+	var letters []rune
+	for _, r := range abbr {
+		if unicode.IsLetter(r) {
+			letters = append(letters, unicode.ToLower(r))
+		}
+	}
+	if len(letters) < 2 {
+		return "", false
+	}
+	found, foundKey := "", ""
+	for _, name := range names {
+		words := nameWords(name)
+		if !segmentsFit(letters, words, 0) {
+			continue
+		}
+		key := strings.Join(words, " ")
+		if found != "" && foundKey != key {
+			return "", false
+		}
+		found, foundKey = name, key
+	}
+	return found, found != ""
+}
+
+func segmentsFit(letters []rune, words []string, wi int) bool {
+	if len(letters) == 0 {
+		return wi >= 2
+	}
+	if wi >= len(words) {
+		return false
+	}
+	w := []rune(words[wi])
+	for n := 1; n <= len(letters) && n <= len(w); n++ {
+		if letters[n-1] != w[n-1] {
+			break
+		}
+		if segmentsFit(letters[n:], words, wi+1) {
+			return true
+		}
+	}
+	return false
 }
 
 func matchAbbreviation(chunks, names []string, loose bool) (string, bool, bool) {
@@ -219,10 +299,7 @@ func parsePlansoftCell(fields []cellField, subjects map[string]string, index *te
 			continue
 		}
 		if len(teachers) == 0 && len(rooms) == 0 && !looksLikePlansoftRoom(text) {
-			if name, ok := index.byAbbreviation(text); ok {
-				text = name
-			}
-			teachers = append(teachers, text)
+			teachers = append(teachers, index.byAbbreviations(text))
 			continue
 		}
 		rooms = append(rooms, normalizeRoom(text))

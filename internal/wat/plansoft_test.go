@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/billypuding/watplan/internal/model"
 )
 
 func parseWLOFixture(t *testing.T) []eventView {
@@ -130,5 +132,49 @@ func TestLooseAbbreviationNeedsUniquePerson(t *testing.T) {
 		if got, _ := ix.byAbbreviation(abbr); got != want {
 			t.Errorf("%q → %q, chcę %q", abbr, got, want)
 		}
+	}
+}
+
+func TestSegmentAbbreviations(t *testing.T) {
+	ix := newTeacherIndex(nil)
+	ix.names = []string{
+		"dr Bryczek-Wróbel Patrycja", "dr Zalewska Joanna", "dr Zalewski Marek",
+		"mgr Kurzela Anna", "mgr Zeneli Andi", "dr Matusiak-Krawczyk Ewa",
+		"dr Bajor Wiesław", "dr Bajor Paweł",
+	}
+	for abbr, want := range map[string]string{
+		"Bwp":     "dr Bryczek-Wróbel Patrycja",
+		"Zalj":    "dr Zalewska Joanna",
+		"Zal":     "",
+		"Matkraw": "dr Matusiak-Krawczyk Ewa",
+		"Bw":      "",
+		"Pbw":     "",
+	} {
+		if got, _ := ix.byAbbreviation(abbr); got != want {
+			t.Errorf("%q → %q, chcę %q", abbr, got, want)
+		}
+	}
+	if got := ix.byAbbreviations("Ku.A; Ze.And"); got != "mgr Kurzela Anna, mgr Zeneli Andi" {
+		t.Errorf("dwie osoby → %q", got)
+	}
+	if got := ix.byAbbreviations("Ku.A; Xx"); got != "mgr Kurzela Anna, Xx" {
+		t.Errorf("jedna nieznana → %q", got)
+	}
+}
+
+func TestDirectoryResolvesSemicolonPairs(t *testing.T) {
+	d := NewDirectory([]string{"mgr Kurzela Anna", "mgr Zeneli Andi"})
+	events, n := ResolveTeachers([]model.Event{{Teacher: "Ku.A; Ze.And"}}, d)
+	if n != 1 || events[0].Teacher != "mgr Kurzela Anna, mgr Zeneli Andi" {
+		t.Fatalf("n = %d, teacher = %q", n, events[0].Teacher)
+	}
+}
+
+func TestNeedsReparseForParserThreeShortTeachers(t *testing.T) {
+	if !NeedsReparse(model.Plan{Parser: 3, Events: []model.Event{{Teacher: "Bwp"}}}) {
+		t.Fatal("plan z parsera 3 ze skrótem nie trafił do ponownego odczytu")
+	}
+	if NeedsReparse(model.Plan{Parser: ParserVersion, Events: []model.Event{{Teacher: "Bwp"}}}) {
+		t.Fatal("plan z aktualnego parsera trafił do ponownego odczytu")
 	}
 }
