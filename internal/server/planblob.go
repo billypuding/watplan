@@ -12,7 +12,26 @@ import (
 	"github.com/andybalholm/brotli"
 )
 
-const fastBrotli = 5
+const (
+	fastBrotli = 5
+	bestWindow = 19
+)
+
+var bestSlot = make(chan struct{}, 1)
+
+func bestBrotli(data []byte) []byte {
+	bestSlot <- struct{}{}
+	defer func() { <-bestSlot }()
+	return bestEncode(data)
+}
+
+var bestEncode = func(data []byte) []byte {
+	var buf bytes.Buffer
+	bw := brotli.NewWriterOptions(&buf, brotli.WriterOptions{Quality: brotli.BestCompression, LGWin: bestWindow})
+	bw.Write(data)
+	bw.Close()
+	return buf.Bytes()
+}
 
 type planBlob struct {
 	etag   string
@@ -42,7 +61,7 @@ func (c *planBlobs) get(id string, data []byte) *planBlob {
 	}
 	b := &planBlob{etag: etag, raw: data, gz: gzipBytes(data, gzip.BestCompression), fastBr: brotliBytes(data, fastBrotli), done: make(chan struct{})}
 	go func() {
-		best := brotliBytes(data, brotli.BestCompression)
+		best := bestBrotli(data)
 		b.best.Store(&best)
 		close(b.done)
 	}()

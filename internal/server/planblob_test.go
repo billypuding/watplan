@@ -3,11 +3,14 @@ package server
 import (
 	"bytes"
 	"compress/gzip"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/andybalholm/brotli"
 	"github.com/billypuding/watplan/internal/config"
@@ -170,5 +173,43 @@ func BenchmarkPlanBlobNewVersion(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		data := append(append([]byte(nil), raw...), byte(' '+i%64))
 		blobs.get("A", data)
+	}
+}
+
+func TestBestBrotliRunsOneAtATime(t *testing.T) {
+	var running, peak atomic.Int32
+	orig := bestEncode
+	bestEncode = func(data []byte) []byte {
+		n := running.Add(1)
+		for {
+			p := peak.Load()
+			if n <= p || peak.CompareAndSwap(p, n) {
+				break
+			}
+		}
+		time.Sleep(5 * time.Millisecond)
+		running.Add(-1)
+		return orig(data)
+	}
+	defer func() { bestEncode = orig }()
+
+	var c planBlobs
+	var blobs []*planBlob
+	for i := 0; i < 12; i++ {
+		blobs = append(blobs, c.get(fmt.Sprintf("P%d", i), []byte(fmt.Sprintf(`{"events":[%d]}`, i))))
+	}
+	for _, b := range blobs {
+		<-b.done
+	}
+	if peak.Load() != 1 {
+		t.Fatalf("najwięcej naraz: %d kompresji, chcę 1", peak.Load())
+	}
+}
+
+func TestBestBrotliSmallWindowDecodes(t *testing.T) {
+	data := bytes.Repeat([]byte(`{"subject":"Materiałoznawstwo chemiczne","room":"108 24"},`), 3000)
+	out, err := io.ReadAll(brotli.NewReader(bytes.NewReader(bestBrotli(data))))
+	if err != nil || !bytes.Equal(out, data) {
+		t.Fatalf("dekompresja: err = %v, zgodne = %v", err, bytes.Equal(out, data))
 	}
 }
