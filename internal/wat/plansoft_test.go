@@ -287,3 +287,19 @@ func TestLegendAbbreviationRowsUnderSubject(t *testing.T) {
 		t.Fatalf("M-R → %q", name)
 	}
 }
+
+func TestAbbreviationIgnoresPolishDiacritics(t *testing.T) {
+	ix := newTeacherIndex(nil)
+	ix.names = []string{"dr Dąbrowska-Świder Małgorzata", "mgr Trzcińska Luiza", "dr Łydka Adrian", "mgr Żentara Tomasz"}
+	for abbr, want := range map[string]string{
+		"D-SM": "dr Dąbrowska-Świder Małgorzata",
+		"Dsm":  "dr Dąbrowska-Świder Małgorzata",
+		"LyA":  "dr Łydka Adrian",
+		"ZT":   "mgr Żentara Tomasz",
+		"ŁyA":  "dr Łydka Adrian",
+	} {
+		if got, _ := ix.byAbbreviation(abbr); got != want {
+			t.Errorf("%q → %q, chcę %q", abbr, got, want)
+		}
+	}
+}

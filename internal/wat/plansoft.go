@@ -12,7 +12,7 @@ import (
 	"github.com/billypuding/watplan/internal/model"
 )
 
-const ParserVersion = 7
+const ParserVersion = 8
 
 var misparsedRoomRe = regexp.MustCompile(`\b[A-Z]{3}\d{2}[A-Z]{2}\d[A-Z]\d\b|\b\d[Pp][Ll]/\d+[Kk][Pp]\b`)
 
@@ -144,11 +144,23 @@ func chunkFits(chunk, word string, loose bool) bool {
 	return j == len(c)
 }
 
+func foldWord(s string) string {
+	return polishFold.Replace(strings.ToLower(s))
+}
+
+func foldedWords(name string) []string {
+	words := nameWords(name)
+	for i, w := range words {
+		words[i] = foldWord(w)
+	}
+	return words
+}
+
 func chunksMatch(chunks, words []string, used []bool, loose bool) bool {
 	if len(chunks) == 0 {
 		return true
 	}
-	c := strings.ToLower(chunks[0])
+	c := foldWord(chunks[0])
 	for i, w := range words {
 		if !used[i] && chunkFits(c, w, loose) {
 			used[i] = true
@@ -221,11 +233,11 @@ func abbreviationIn(abbr string, names []string) (string, bool) {
 }
 
 func sharesInitial(abbr, name string) bool {
-	r := []rune(strings.ToLower(abbr))
+	r := []rune(foldWord(abbr))
 	if len(r) == 0 || !unicode.IsLetter(r[0]) {
 		return false
 	}
-	for _, w := range nameWords(name) {
+	for _, w := range foldedWords(name) {
 		if []rune(w)[0] == r[0] {
 			return true
 		}
@@ -273,9 +285,9 @@ func (ix *teacherIndex) byAbbreviations(subject, typ, field string, legend map[s
 
 func matchSegments(abbr string, names []string) (string, bool) {
 	var letters []rune
-	for _, r := range abbr {
+	for _, r := range foldWord(abbr) {
 		if unicode.IsLetter(r) {
-			letters = append(letters, unicode.ToLower(r))
+			letters = append(letters, r)
 		}
 	}
 	if len(letters) < 2 {
@@ -283,7 +295,7 @@ func matchSegments(abbr string, names []string) (string, bool) {
 	}
 	found, foundKey := "", ""
 	for _, name := range names {
-		words := nameWords(name)
+		words := foldedWords(name)
 		if !segmentsFit(letters, words, 0) {
 			continue
 		}
@@ -318,7 +330,7 @@ func segmentsFit(letters []rune, words []string, wi int) bool {
 func matchAbbreviation(chunks, names []string, loose bool) (string, bool, bool) {
 	found, foundKey := "", ""
 	for _, name := range names {
-		words := nameWords(name)
+		words := foldedWords(name)
 		if len(words) < len(chunks) || !chunksMatch(chunks, words, make([]bool, len(words)), loose) {
 			continue
 		}
