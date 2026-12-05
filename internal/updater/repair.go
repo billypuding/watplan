@@ -13,6 +13,8 @@ import (
 const (
 	repairGap   = 90 * time.Second
 	repairRetry = time.Hour
+
+	repairBudgetShare = 0.5
 )
 
 func (u *Updater) misparsedPlans(reg *config.Registry) []config.PlanConfig {
@@ -34,6 +36,10 @@ func (u *Updater) repairRound(ctx context.Context, todo []config.PlanConfig, gap
 		}
 		if u.CacheOnly() {
 			continue
+		}
+		if u.fetcher != nil && !u.fetcher.BudgetShareLeft(repairBudgetShare) {
+			log.Printf("naprawa odczytu: zużyto %.0f%% dziennego limitu, wracam za %v", repairBudgetShare*100, repairRetry)
+			return fixed, true
 		}
 		err := u.Update(cfg)
 		switch {

@@ -2,6 +2,8 @@ package updater
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/billypuding/watplan/internal/config"
 	"github.com/billypuding/watplan/internal/model"
+	"github.com/billypuding/watplan/internal/store"
 	"github.com/billypuding/watplan/internal/wat"
 )
 
@@ -228,5 +231,43 @@ func TestGarbledFetchKeepsGoodPlan(t *testing.T) {
 	}
 	if h, _ := st.History(cfg.ID); len(h) != 0 {
 		t.Fatalf("uszkodzony odczyt zapisał historię: %d wpisów", len(h))
+	}
+}
+
+func TestRepairStopsAtHalfOfDailyBudget(t *testing.T) {
+	var apiHits atomic.Int64
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		apiHits.Add(1)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(wloFixture(t)))
+	}))
+	t.Cleanup(api.Close)
+	t.Setenv("PLANWAT_PROXY", "")
+	t.Setenv("PLANWAT_PROXY_HOST", "")
+	t.Setenv("PLANWAT_SCRAPER_PROVIDER", "scrapingant")
+	t.Setenv("PLANWAT_SCRAPER_KEY", "test-key")
+	t.Setenv("PLANWAT_SCRAPER_API_URL", api.URL)
+	t.Setenv("PLANWAT_FETCH_INTERVAL", "0")
+	t.Setenv("PLANWAT_BUDGET_SCRAPER_DAILY", "4")
+	st, err := store.NewStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fetcher, err := wat.NewFetcher()
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := NewUpdater(st, fetcher)
+	var plans []config.PlanConfig
+	for _, id := range []string{"WLO26FW4S0", "WLO26FW5S0", "WLO26FW6S0", "WLO26FW7S0"} {
+		cfg := config.PlanConfig{ID: id, URL: "http://example.test/" + id, StartYear: 2026}
+		plans = append(plans, cfg)
+		if err := st.Save(id, misparsedWLO()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fixed, ok := u.repairRound(context.Background(), plans, time.Millisecond)
+	if !ok || fixed != 2 || apiHits.Load() != 2 {
+		t.Fatalf("naprawiono %d, zapytań %d, chcę 2 i 2 (połowa limitu 4)", fixed, apiHits.Load())
 	}
 }
