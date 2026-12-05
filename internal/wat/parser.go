@@ -50,7 +50,7 @@ func ParsePlan(r io.Reader, startYear int) ([]model.Event, error) {
 	}
 
 	evidence := collectEvidence(grid, legendCol)
-	subjects, teachers, subjectTeachers, legendTeachers := buildLegend(grid, legendCol, evidence)
+	subjects, teachers, subjectTeachers, legendTeachers, people := buildLegend(grid, legendCol, evidence)
 	for code, name := range inferTeacherCodes(grid, legendCol, subjects, legendTeachers) {
 		if teachers[code] == "" {
 			teachers[code] = name
@@ -58,6 +58,7 @@ func ParsePlan(r io.Reader, startYear int) ([]model.Event, error) {
 	}
 	index := newTeacherIndex(teachers)
 	index.names = legendNames(grid, legendCol)
+	index.people = people
 
 	var events []model.Event
 	for _, row := range grid {

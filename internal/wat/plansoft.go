@@ -10,7 +10,7 @@ import (
 	"github.com/billypuding/watplan/internal/model"
 )
 
-const ParserVersion = 4
+const ParserVersion = 5
 
 var misparsedRoomRe = regexp.MustCompile(`\b[A-Z]{3}\d{2}[A-Z]{2}\d[A-Z]\d\b|\b\d[Pp][Ll]/\d+[Kk][Pp]\b`)
 
@@ -182,24 +182,65 @@ func (ix *teacherIndex) byAbbreviation(abbr string) (string, bool) {
 	return matchSegments(abbr, names)
 }
 
-func (ix *teacherIndex) byAbbreviations(field string) string {
-	parts := strings.Split(field, ";")
-	if len(parts) == 1 {
-		if name, ok := ix.byAbbreviation(field); ok {
-			return name
-		}
-		return field
+func (ix *teacherIndex) bySubject(subject, typ, abbr string) (string, bool) {
+	byType := ix.people[subject]
+	if byType == nil {
+		return "", false
 	}
+	typed := byType[strings.ToLower(typ)]
+	for _, names := range [][]string{typed, byType[""]} {
+		if name, ok := abbreviationIn(abbr, names); ok {
+			return name, true
+		}
+	}
+	if len(typed) == 1 && sharesInitial(abbr, typed[0]) {
+		return typed[0], true
+	}
+	return "", false
+}
+
+func abbreviationIn(abbr string, names []string) (string, bool) {
+	chunks := abbrChunks(abbr)
+	if len(chunks) == 0 || len(names) == 0 {
+		return "", false
+	}
+	for _, loose := range []bool{false, true} {
+		if name, ok, ambiguous := matchAbbreviation(chunks, names, loose); ok || ambiguous {
+			return name, ok
+		}
+	}
+	return matchSegments(abbr, names)
+}
+
+func sharesInitial(abbr, name string) bool {
+	r := []rune(strings.ToLower(abbr))
+	if len(r) == 0 || !unicode.IsLetter(r[0]) {
+		return false
+	}
+	for _, w := range nameWords(name) {
+		if []rune(w)[0] == r[0] {
+			return true
+		}
+	}
+	return false
+}
+
+func (ix *teacherIndex) byAbbreviations(subject, typ, field string) string {
 	var out []string
-	for _, p := range parts {
+	for _, p := range strings.Split(field, ";") {
 		p = strings.TrimSpace(p)
 		if p == "" {
 			continue
 		}
-		if name, ok := ix.byAbbreviation(p); ok {
+		if name, ok := ix.bySubject(subject, typ, p); ok {
+			p = name
+		} else if name, ok := ix.byAbbreviation(p); ok {
 			p = name
 		}
 		out = append(out, p)
+	}
+	if len(out) == 0 {
+		return field
 	}
 	return strings.Join(out, ", ")
 }
@@ -299,7 +340,7 @@ func parsePlansoftCell(fields []cellField, subjects map[string]string, index *te
 			continue
 		}
 		if len(teachers) == 0 && len(rooms) == 0 && !looksLikePlansoftRoom(text) {
-			teachers = append(teachers, index.byAbbreviations(text))
+			teachers = append(teachers, index.byAbbreviations(m[1], m[2], text))
 			continue
 		}
 		rooms = append(rooms, normalizeRoom(text))

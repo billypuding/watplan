@@ -42,11 +42,23 @@ func collectEvidence(grid [][]Cell, legendCol int) map[string]*abbrEvidence {
 	return out
 }
 
-func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence) (map[string]string, map[string]string, map[string]map[string]string, map[string][]string) {
+type subjectPeople map[string]map[string][]string
+
+func (sp subjectPeople) add(subject, typ, name string) {
+	if sp[subject] == nil {
+		sp[subject] = make(map[string][]string)
+	}
+	typ = strings.ToLower(typ)
+	sp[subject][typ] = appendUnique(sp[subject][typ], name)
+	sp[subject][""] = appendUnique(sp[subject][""], name)
+}
+
+func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence) (map[string]string, map[string]string, map[string]map[string]string, map[string][]string, subjectPeople) {
 	subjects := make(map[string]string)
 	teachers := make(map[string]string)
 	subjectTeachers := make(map[string]map[string]string)
 	legendTeachers := make(map[string][]string)
+	people := make(subjectPeople)
 
 	var currentSubject string
 
@@ -64,6 +76,7 @@ func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence
 		if abbr == "" || name == "" || abbr == "&nbsp" {
 			if abbr == "" && name != "" && currentSubject != "" && (isTeacherName(name) || looksLikePersonName(name)) {
 				legendTeachers[currentSubject] = appendUnique(legendTeachers[currentSubject], name)
+				people.add(currentSubject, "", name)
 			}
 			continue
 		}
@@ -77,6 +90,9 @@ func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence
 				}
 				subjectTeachers[currentSubject][classType] = name
 				teachers[abbr] = name
+				if isTeacherName(name) || looksLikePersonName(name) {
+					people.add(currentSubject, classType, name)
+				}
 			}
 			continue
 		}
@@ -89,7 +105,7 @@ func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence
 		}
 	}
 
-	return subjects, teachers, subjectTeachers, legendTeachers
+	return subjects, teachers, subjectTeachers, legendTeachers, people
 }
 
 func legendNames(grid [][]Cell, legendCol int) []string {

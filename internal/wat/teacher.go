@@ -20,6 +20,7 @@ type teacherIndex struct {
 	byKey         map[string]string
 	ambiguous     map[string]bool
 	names         []string
+	people        subjectPeople
 }
 
 var polishFold = strings.NewReplacer(

@@ -154,10 +154,10 @@ func TestSegmentAbbreviations(t *testing.T) {
 			t.Errorf("%q → %q, chcę %q", abbr, got, want)
 		}
 	}
-	if got := ix.byAbbreviations("Ku.A; Ze.And"); got != "mgr Kurzela Anna, mgr Zeneli Andi" {
+	if got := ix.byAbbreviations("", "", "Ku.A; Ze.And"); got != "mgr Kurzela Anna, mgr Zeneli Andi" {
 		t.Errorf("dwie osoby → %q", got)
 	}
-	if got := ix.byAbbreviations("Ku.A; Xx"); got != "mgr Kurzela Anna, Xx" {
+	if got := ix.byAbbreviations("", "", "Ku.A; Xx"); got != "mgr Kurzela Anna, Xx" {
 		t.Errorf("jedna nieznana → %q", got)
 	}
 }
@@ -176,5 +176,32 @@ func TestNeedsReparseForParserThreeShortTeachers(t *testing.T) {
 	}
 	if NeedsReparse(model.Plan{Parser: ParserVersion, Events: []model.Event{{Teacher: "Bwp"}}}) {
 		t.Fatal("plan z aktualnego parsera trafił do ponownego odczytu")
+	}
+}
+
+func TestAbbreviationResolvedWithinSubject(t *testing.T) {
+	ix := newTeacherIndex(nil)
+	ix.names = []string{"dr hab. Stochaj Justyna", "dr Sowa Jan", "mgr Jarek Sławomir", "dr Nowak Piotr", "mgr Kowal Anna"}
+	ix.people = subjectPeople{}
+	ix.people.add("OLiOC", "w", "dr hab. Stochaj Justyna")
+	ix.people.add("OLiOC", "ć", "dr hab. Stochaj Justyna")
+	ix.people.add("LU", "w", "dr Nowak Piotr")
+	ix.people.add("LU", "ć", "mgr Kowal Anna")
+
+	if got, _ := ix.byAbbreviation("JS"); got != "" {
+		t.Fatalf("JS bez przedmiotu → %q, chcę brak (kilka osób pasuje)", got)
+	}
+	for _, c := range []struct{ subject, typ, abbr, want string }{
+		{"OLiOC", "w", "JS", "dr hab. Stochaj Justyna"},
+		{"OLiOC", "ć", "Stj", "dr hab. Stochaj Justyna"},
+		{"LU", "ć", "Kan", "mgr Kowal Anna"},
+		{"LU", "w", "Npi", "dr Nowak Piotr"},
+		{"LU", "w", "Xy", "Xy"},
+		{"LU", "ć", "JS", "JS"},
+		{"BRAK", "w", "Ku.A", "Ku.A"},
+	} {
+		if got := ix.byAbbreviations(c.subject, c.typ, c.abbr); got != c.want {
+			t.Errorf("%s(%s) %q → %q, chcę %q", c.subject, c.typ, c.abbr, got, c.want)
+		}
 	}
 }
