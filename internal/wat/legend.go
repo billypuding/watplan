@@ -99,6 +99,9 @@ func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence
 
 		if isTeacherEntry(abbr, name, evidence) {
 			teachers[abbr] = name
+			if currentSubject != "" {
+				people.add(currentSubject, "", name)
+			}
 		} else {
 			currentSubject = abbr
 			subjects[abbr] = name

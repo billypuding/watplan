@@ -95,7 +95,7 @@ func isTeacherEntry(abbr, name string, evidence map[string]*abbrEvidence) bool {
 	if ev == nil {
 		return false
 	}
-	return ev.bold || (ev.leading > 0 && ev.other == 0)
+	return ev.bold || (ev.leading > 0) != (ev.other > 0)
 }
 
 func rawTokens(s string) []string {

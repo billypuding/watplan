@@ -250,3 +250,40 @@ func TestUnresolvedAbbreviationLoggedOnce(t *testing.T) {
 		t.Fatalf("log bez osób z legendy: %s", buf.String())
 	}
 }
+
+func TestLegendAbbreviationRowsUnderSubject(t *testing.T) {
+	legendCol := 10
+	rows := [][2]string{
+		{"Mat1", "Matematyka 1"},
+		{"w 30", "dr Łydka Adrian"},
+		{"B-G", "Barbara Gabriewicz"},
+		{"M-R", "Marcin Robert"},
+		{"Lu", "Logistyka usług"},
+		{"w 10", "dr Nyszk Łukasz"},
+	}
+	var grid [][]Cell
+	for i, r := range rows {
+		grid = append(grid, []Cell{{Row: i, Col: legendCol, Text: r[0]}, {Row: i, Col: legendCol + 1, Text: r[1]}})
+	}
+	evidence := map[string]*abbrEvidence{
+		normKey("B-G"): {other: 4},
+		normKey("M-R"): {other: 2},
+	}
+	subjects, teachers, _, _, people := buildLegend(grid, legendCol, evidence)
+	if teachers["B-G"] != "Barbara Gabriewicz" || teachers["M-R"] != "Marcin Robert" {
+		t.Fatalf("prowadzący z legendy: %v", teachers)
+	}
+	if _, ok := subjects["B-G"]; ok {
+		t.Fatal("skrót prowadzącego uznany za przedmiot")
+	}
+	if got := people["Mat1"][""]; len(got) != 3 {
+		t.Fatalf("osoby przy Mat1: %v, chcę 3", got)
+	}
+	if got := people["Lu"][""]; len(got) != 1 || got[0] != "dr Nyszk Łukasz" {
+		t.Fatalf("osoby przy Lu: %v", got)
+	}
+	ix := newTeacherIndex(teachers)
+	if name, ok := ix.match("M-R"); !ok || name != "Marcin Robert" {
+		t.Fatalf("M-R → %q", name)
+	}
+}

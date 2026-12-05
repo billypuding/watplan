@@ -12,7 +12,7 @@ import (
 	"github.com/billypuding/watplan/internal/model"
 )
 
-const ParserVersion = 6
+const ParserVersion = 7
 
 var misparsedRoomRe = regexp.MustCompile(`\b[A-Z]{3}\d{2}[A-Z]{2}\d[A-Z]\d\b|\b\d[Pp][Ll]/\d+[Kk][Pp]\b`)
 
