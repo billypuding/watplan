@@ -2,15 +2,17 @@ package wat
 
 import (
 	"encoding/json"
+	"log"
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 
 	"github.com/billypuding/watplan/internal/model"
 )
 
-const ParserVersion = 5
+const ParserVersion = 6
 
 var misparsedRoomRe = regexp.MustCompile(`\b[A-Z]{3}\d{2}[A-Z]{2}\d[A-Z]\d\b|\b\d[Pp][Ll]/\d+[Kk][Pp]\b`)
 
@@ -100,9 +102,15 @@ func isPlansoftGroupList(field string) bool {
 
 var plansoftChunkRe = regexp.MustCompile(`\p{Lu}[\p{Ll}]*|\p{Ll}+`)
 
+var upperRunRe = regexp.MustCompile(`\p{Lu}{3,}`)
+
 func abbrChunks(abbr string) []string {
 	var out []string
 	for _, part := range strings.Split(abbr, ".") {
+		if upperRunRe.MatchString(part) && part == strings.ToUpper(part) && !strings.ContainsAny(part, "-()") {
+			out = append(out, part)
+			continue
+		}
 		out = append(out, plansoftChunkRe.FindAllString(part, -1)...)
 	}
 	return out
@@ -225,17 +233,35 @@ func sharesInitial(abbr, name string) bool {
 	return false
 }
 
-func (ix *teacherIndex) byAbbreviations(subject, typ, field string) string {
+var unresolvedSeen sync.Map
+
+func (ix *teacherIndex) noteUnresolved(subject, abbr string) {
+	var people []string
+	if byType := ix.people[subject]; byType != nil {
+		people = byType[""]
+	}
+	key := subject + "\x00" + abbr + "\x00" + strings.Join(people, "|")
+	if _, seen := unresolvedSeen.LoadOrStore(key, true); seen {
+		return
+	}
+	log.Printf("skrót prowadzącego bez nazwiska: %q przy przedmiocie %q (w legendzie przy nim: %s)", abbr, subject, strings.Join(people, "; "))
+}
+
+func (ix *teacherIndex) byAbbreviations(subject, typ, field string, legend map[string]string) string {
 	var out []string
 	for _, p := range strings.Split(field, ";") {
 		p = strings.TrimSpace(p)
 		if p == "" {
 			continue
 		}
-		if name, ok := ix.bySubject(subject, typ, p); ok {
+		if name := legend[p]; name != "" && (isTeacherName(name) || looksLikePersonName(name)) {
+			p = name
+		} else if name, ok := ix.bySubject(subject, typ, p); ok {
 			p = name
 		} else if name, ok := ix.byAbbreviation(p); ok {
 			p = name
+		} else {
+			ix.noteUnresolved(subject, p)
 		}
 		out = append(out, p)
 	}
@@ -340,7 +366,7 @@ func parsePlansoftCell(fields []cellField, subjects map[string]string, index *te
 			continue
 		}
 		if len(teachers) == 0 && len(rooms) == 0 && !looksLikePlansoftRoom(text) {
-			teachers = append(teachers, index.byAbbreviations(m[1], m[2], text))
+			teachers = append(teachers, index.byAbbreviations(m[1], m[2], text, subjects))
 			continue
 		}
 		rooms = append(rooms, normalizeRoom(text))

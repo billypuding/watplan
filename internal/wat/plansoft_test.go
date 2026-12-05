@@ -1,6 +1,8 @@
 package wat
 
 import (
+	"bytes"
+	"log"
 	"os"
 	"regexp"
 	"strings"
@@ -154,10 +156,10 @@ func TestSegmentAbbreviations(t *testing.T) {
 			t.Errorf("%q → %q, chcę %q", abbr, got, want)
 		}
 	}
-	if got := ix.byAbbreviations("", "", "Ku.A; Ze.And"); got != "mgr Kurzela Anna, mgr Zeneli Andi" {
+	if got := ix.byAbbreviations("", "", "Ku.A; Ze.And", nil); got != "mgr Kurzela Anna, mgr Zeneli Andi" {
 		t.Errorf("dwie osoby → %q", got)
 	}
-	if got := ix.byAbbreviations("", "", "Ku.A; Xx"); got != "mgr Kurzela Anna, Xx" {
+	if got := ix.byAbbreviations("", "", "Ku.A; Xx", nil); got != "mgr Kurzela Anna, Xx" {
 		t.Errorf("jedna nieznana → %q", got)
 	}
 }
@@ -200,8 +202,51 @@ func TestAbbreviationResolvedWithinSubject(t *testing.T) {
 		{"LU", "ć", "JS", "JS"},
 		{"BRAK", "w", "Ku.A", "Ku.A"},
 	} {
-		if got := ix.byAbbreviations(c.subject, c.typ, c.abbr); got != c.want {
+		if got := ix.byAbbreviations(c.subject, c.typ, c.abbr, nil); got != c.want {
 			t.Errorf("%s(%s) %q → %q, chcę %q", c.subject, c.typ, c.abbr, got, c.want)
 		}
+	}
+}
+
+func TestUppercaseSurnameAbbreviation(t *testing.T) {
+	ix := newTeacherIndex(nil)
+	ix.names = []string{"dr Koczkodaj Maria", "mgr Kowal Marek", "dr Borowski Michał"}
+	for abbr, want := range map[string]string{
+		"M.KOCZ": "dr Koczkodaj Maria",
+		"M.Boro": "dr Borowski Michał",
+		"MR":     "",
+	} {
+		if got, _ := ix.byAbbreviation(abbr); got != want {
+			t.Errorf("%q → %q, chcę %q", abbr, got, want)
+		}
+	}
+}
+
+func TestAbbreviationListedAsLegendRow(t *testing.T) {
+	ix := newTeacherIndex(nil)
+	legend := map[string]string{"D-SM": "mjr Dudek-Sowa Marek", "STANAG": "Egzamin STANAG"}
+	if got := ix.byAbbreviations("PS", "w", "D-SM", legend); got != "mjr Dudek-Sowa Marek" {
+		t.Errorf("D-SM → %q", got)
+	}
+	if got := ix.byAbbreviations("PS", "w", "STANAG", legend); got != "STANAG" {
+		t.Errorf("STANAG → %q, chcę bez zmiany", got)
+	}
+}
+
+func TestUnresolvedAbbreviationLoggedOnce(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	ix := newTeacherIndex(nil)
+	ix.people = subjectPeople{}
+	ix.people.add("PST", "w", "mgr Trzcińska Luiza")
+	for i := 0; i < 3; i++ {
+		ix.byAbbreviations("PST", "w", "Qz-X", nil)
+	}
+	if n := strings.Count(buf.String(), `"Qz-X"`); n != 1 {
+		t.Fatalf("wpisów w logu: %d, chcę 1:\n%s", n, buf.String())
+	}
+	if !strings.Contains(buf.String(), "mgr Trzcińska Luiza") {
+		t.Fatalf("log bez osób z legendy: %s", buf.String())
 	}
 }
