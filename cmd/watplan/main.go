@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -37,7 +38,17 @@ const (
 	defaultSources  = "sources.json"
 	defaultDataDir  = "data"
 	refreshInterval = time.Hour
+
+	defaultMemoryLimit = 400 << 20
 )
+
+func applyMemoryLimit(env string) int64 {
+	if strings.TrimSpace(env) != "" {
+		return debug.SetMemoryLimit(-1)
+	}
+	debug.SetMemoryLimit(defaultMemoryLimit)
+	return defaultMemoryLimit
+}
 
 func main() {
 	offlineFlag := flag.Bool("offline", false, "nie kontaktuj się z WAT, serwuj tylko zapisane plany")
@@ -50,6 +61,7 @@ func main() {
 	vapidFlag := flag.Bool("vapid-keys", false, "wygeneruj klucze VAPID do powiadomień push, wypisz je i zakończ")
 	discoverFlag := flag.String("discover", "", "wyszukaj grupy wydziału (np. WIG) według sources.json, zapisz je w plans.json i zakończ")
 	flag.Parse()
+	log.Printf("limit pamięci dla Go: %d MiB", applyMemoryLimit(os.Getenv("GOMEMLIMIT"))>>20)
 
 	if *vapidFlag {
 		public, private, err := push.GenerateKeys()

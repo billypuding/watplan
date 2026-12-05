@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"syscall"
@@ -396,4 +397,16 @@ func TestBrokenCDNConfigDisablesCDNButServerRuns(t *testing.T) {
 			t.Fatal("adres CDN na stronie bez R2")
 		}
 	})
+}
+
+func TestApplyMemoryLimit(t *testing.T) {
+	prev := debug.SetMemoryLimit(-1)
+	defer debug.SetMemoryLimit(prev)
+	if got := applyMemoryLimit(""); got != defaultMemoryLimit || debug.SetMemoryLimit(-1) != defaultMemoryLimit {
+		t.Fatalf("bez GOMEMLIMIT: %d, chcę %d", got, defaultMemoryLimit)
+	}
+	debug.SetMemoryLimit(300 << 20)
+	if got := applyMemoryLimit("300MiB"); got != 300<<20 {
+		t.Fatalf("z GOMEMLIMIT: %d, chcę wartość ze zmiennej", got)
+	}
 }
