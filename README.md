@@ -2,33 +2,33 @@
 
 **[watplan.me](https://watplan.me)**
 
-Darmowy plan zajęć dla wszystkich wydziałów Wojskowej Akademii Technicznej (WAT). Wpisz kod grupy, np. `WCY26IY1S1`, i od razu widzisz swój plan: czytelnie, na telefonie, bez logowania i bez reklam. WATplan obejmuje 830 grup z wydziałów WCY, WEL, WIG, WIM, WLO, WML, WTC i IOE.
+Darmowy plan zajęć dla wszystkich wydziałów Wojskowej Akademii Technicznej (WAT). Bez logowania, bez reklam. Wpisz kod grupy, np. `WCY26IY1S1`, i od razu widzisz swój plan.
 
-A free, open-source class timetable for students of the Military University of Technology (WAT) in Warsaw. It turns the official schedule pages into a clean, phone-friendly timetable for 830 groups across all faculties.
+A free, open-source class timetable for students of the Military University of Technology (WAT) in Warsaw. It turns the official schedule pages into a clean, phone-friendly timetable for 830 groups across WCY, WEL, WIG, WIM, WLO, WML, WTC and IOE.
 
 <p align="center">
-  <img src="docs/img/day-light.png" width="280" alt="Widok dnia w jasnym motywie: czwartkowe zajęcia grupy WMT26AX1S1 z paskiem postępu trwających ćwiczeń">
-  <img src="docs/img/week-dark.png" width="280" alt="Widok tygodnia w ciemnym motywie: siatka zajęć od poniedziałku do piątku z kolorami przedmiotów">
+  <img src="docs/img/day-light.png" width="280" alt="Day view in the light theme: Thursday classes of group WMT26AX1S1 with a progress bar on the class in progress">
+  <img src="docs/img/week-dark.png" width="280" alt="Week view in the dark theme: Monday to Friday grid of classes coloured by subject">
 </p>
 
-## Funkcje
+## Features
 
-- Widok dnia, tygodnia i miesiąca; przewijanie strzałkami, klawiaturą albo gestem
-- Przy każdych zajęciach rodzaj, sala i prowadzący; kolor dla każdego przedmiotu
-- Pasek postępu bieżących zajęć i numer zajęć w cyklu (np. 6/15)
-- Wyszukiwarka wszystkich grup, ulubione i strona `/plan/<ID>` dla każdej grupy
-- Mapa kampusu: kliknięcie w salę pokazuje budynek i drogę do niego
-- Eksport do kalendarza (`.ics`) i powiadomienia push o zmianach w planie
-- Działa offline z ostatnio zapisaną wersją planu; jasny i ciemny motyw
-- Bez logowania, bez reklam, open source
+- Day, week and month views; move with arrows, the keyboard or a swipe
+- Each class shows its type, room and teacher, with a colour for each subject
+- A progress bar on the class in progress and the session number (e.g. 6/15)
+- Search across all groups, favourites, and a page for every group at `/plan/<ID>`
+- Campus map: tap a room to see its building and how to get there
+- Calendar export (`.ics`) and push notifications about schedule changes
+- Works offline with the last saved plan; light and dark theme
+- No login, no ads, free and open source
 
-## Jak to działa
+## How it works
 
-Serwer w Go pobiera plany grup ze stron WAT, zamienia je na dane i serwuje lekką aplikację webową. Plany są zapisywane, więc otwarcie planu nie wymaga kontaktu z WAT. Serwer sprawdza zmiany oszczędnie w tle: częściej, gdy plan niedawno się zmieniał, rzadziej, gdy od dawna stoi w miejscu. Gdy WAT jest niedostępny, użytkownicy widzą ostatnią zapisaną wersję.
+A Go server fetches group schedules from WAT's pages, turns them into data and serves a lightweight web app. Plans are stored, so opening one never has to wait for WAT. The server checks for changes sparingly in the background: more often when a plan changed recently, less often when it has been stable for a while. When WAT is unavailable, users see the last saved version.
 
-## Uruchomienie lokalnie
+## Running locally
 
-Wymagany Go (wersja z `go.mod`).
+Requires Go (the version in `go.mod`).
 
 ```bash
 git clone https://github.com/billypuding/watplan.git
@@ -36,27 +36,25 @@ cd watplan
 go run ./cmd/watplan
 ```
 
-Potem otwórz `http://127.0.0.1:8080`.
+Then open `http://127.0.0.1:8080`.
 
-Żeby w ogóle nie łączyć się z WAT i serwować tylko zapisane plany z `data/`:
+To serve only the plans saved in `data/`, without contacting WAT at all:
 
 ```bash
 go run ./cmd/watplan -offline
 ```
 
-## Dokumentacja
+## Documentation
 
-- [docs/architecture.md](docs/architecture.md): parser, cache, strony grup i SEO, mapa, frontend, nagłówki
-- [docs/self-hosting.md](docs/self-hosting.md): wdrożenie, baza, CDN, push i wszystkie zmienne `PLANWAT_*`
-- [docs/operations.md](docs/operations.md): alerty, limity, `/healthz`, `/api/status`, kopie zapasowe
-- [docs/testing.md](docs/testing.md): testy jednostkowe, e2e i CI
+- [docs/architecture.md](docs/architecture.md): parser, caching, group pages and SEO, map, frontend, headers
+- [docs/self-hosting.md](docs/self-hosting.md): deployment, database, CDN, push and every `PLANWAT_*` variable
+- [docs/operations.md](docs/operations.md): alerts, limits, `/healthz`, `/api/status`, backups
+- [docs/testing.md](docs/testing.md): unit tests, e2e tests, screenshots and CI
 
-## Zastrzeżenie
-
-WATplan to niezależny projekt studencki, niezwiązany z Wojskową Akademią Techniczną. Źródłem prawdy jest zawsze oficjalny plan zajęć WAT.
+## Disclaimer
 
 WATplan is an independent student project, not affiliated with the Military University of Technology. The official schedule is always the source of truth.
 
-## Licencja
+## License
 
 MIT
