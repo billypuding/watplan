@@ -130,8 +130,12 @@ export async function startBrowser() {
         errors,
         policyErrors,
         policyNotes,
-        async viewport(width, height, mobile = width < 600) {
-            await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+        async viewport(width, height, mobile = width < 600, deviceScaleFactor = 1) {
+            await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile });
+        },
+        async screenshot() {
+            const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+            return Buffer.from(r.result.data, 'base64');
         },
         async goto(url) {
             await send('Page.navigate', { url });

@@ -6,7 +6,10 @@ Darmowy plan zajęć dla wszystkich wydziałów Wojskowej Akademii Technicznej (
 
 A free, open-source class timetable for students of the Military University of Technology (WAT) in Warsaw. It turns the official schedule pages into a clean, phone-friendly timetable for 830 groups across all faculties.
 
-<!-- TODO: screenshot -->
+<p align="center">
+  <img src="docs/img/day-light.png" width="280" alt="Widok dnia w jasnym motywie: czwartkowe zajęcia grupy WMT26AX1S1 z paskiem postępu trwających ćwiczeń">
+  <img src="docs/img/week-dark.png" width="280" alt="Widok tygodnia w ciemnym motywie: siatka zajęć od poniedziałku do piątku z kolorami przedmiotów">
+</p>
 
 ## Funkcje
 

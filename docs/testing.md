@@ -29,6 +29,10 @@ packages are used.
 CSP violations fail the tests; "Unrecognized feature" messages about `Permissions-Policy`
 depend on the Chrome build and are only reported.
 
+## Screenshots
+
+Refresh the README screenshots in `docs/img/` with `node e2e/screenshots.mjs` (needs Chrome, like the e2e tests).
+
 ## Database tests (Turso)
 
 The database tests (`internal/durable`, `internal/store`) run against a real libsql server when

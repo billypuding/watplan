@@ -410,3 +410,14 @@ func TestApplyMemoryLimit(t *testing.T) {
 		t.Fatalf("z GOMEMLIMIT: %d, chcę wartość ze zmiennej", got)
 	}
 }
+
+func TestVAPIDSubjectDefault(t *testing.T) {
+	t.Setenv("PLANWAT_VAPID_SUBJECT", "")
+	if got := envOr("PLANWAT_VAPID_SUBJECT", defaultVAPIDSubject); got != "https://watplan.me" {
+		t.Fatalf("domyślny kontakt VAPID = %q, chcę https://watplan.me", got)
+	}
+	t.Setenv("PLANWAT_VAPID_SUBJECT", "https://example.com")
+	if got := envOr("PLANWAT_VAPID_SUBJECT", defaultVAPIDSubject); got != "https://example.com" {
+		t.Fatalf("kontakt VAPID ze zmiennej = %q", got)
+	}
+}

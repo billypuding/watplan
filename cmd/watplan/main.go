@@ -40,6 +40,8 @@ const (
 	refreshInterval = time.Hour
 
 	defaultMemoryLimit = 400 << 20
+
+	defaultVAPIDSubject = "https://watplan.me"
 )
 
 func applyMemoryLimit(env string) int64 {
@@ -131,7 +133,7 @@ func main() {
 			log.Printf("powiadomienia push WYŁĄCZONE: %v", err)
 			alerts.Raise("push-keys", fmt.Sprintf("Powiadomienia push są wyłączone: %v. Sprawdź PLANWAT_VAPID_PUBLIC i PLANWAT_VAPID_PRIVATE (nowe klucze: watplan -vapid-keys).", err))
 		} else {
-			pushSvc, err = push.New(public, private, envOr("PLANWAT_VAPID_SUBJECT", "mailto:awalczak@duck.com"), pushFile)
+			pushSvc, err = push.New(public, private, envOr("PLANWAT_VAPID_SUBJECT", defaultVAPIDSubject), pushFile)
 			if err != nil {
 				log.Fatal(err)
 			}

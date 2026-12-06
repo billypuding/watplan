@@ -147,7 +147,7 @@ a per-IP limit off.
 | `PLANWAT_BACKUP_BUCKET` | none | Private R2 bucket for daily database backups |
 | `PLANWAT_VAPID_PUBLIC` | none | VAPID public key for push |
 | `PLANWAT_VAPID_PRIVATE` | none | VAPID private key for push |
-| `PLANWAT_VAPID_SUBJECT` | built in | Contact for push services |
+| `PLANWAT_VAPID_SUBJECT` | `https://watplan.me` | Contact for push services (`https://` URL or e-mail address) |
 | `PLANWAT_PUSH_FILE` | `data/push.json` | Local file for push subscriptions |
 | `PLANWAT_ALERT_WEBHOOK` | none | Discord webhook for alerts |
 | `PLANWAT_STATUS_TOKEN` | none | Bearer token for the detailed `/api/status` and `/api/backup` |
