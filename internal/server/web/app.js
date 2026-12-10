@@ -501,10 +501,23 @@ function acceptPlan(planId, text, data, cached, changes) {
     return true;
 }
 
+const trackedPlans = new Set();
+
+function trackPlan(planId, tries = 10) {
+    if (trackedPlans.has(planId)) return;
+    if (window.umami && typeof window.umami.track === 'function') {
+        trackedPlans.add(planId);
+        window.umami.track('plan', { group: planId });
+        return;
+    }
+    if (tries > 0) setTimeout(() => trackPlan(planId, tries - 1), 1000);
+}
+
 async function loadPlan(quiet = false) {
     if (!currentPlanId) return null;
     const requestId = ++loadCounter;
     const planId = currentPlanId;
+    trackPlan(planId);
     const cached = cachedPlan(planId);
     if (cached) {
         applyPlanData(cached.data);

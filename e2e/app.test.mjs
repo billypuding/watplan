@@ -664,3 +664,21 @@ test('miesiąc do PDF buduje arkusz wydruku', { skip }, async () => {
     assert.ok(await page.eval(`document.querySelectorAll('.pr-ev').length > 20`));
     assert.deepEqual(page.errors, []);
 });
+
+test('umami dostaje kod otwartej grupy raz na grupę', { skip }, async () => {
+    await page.blockURLs(['*umami.is*']);
+    try {
+        await page.goto(app());
+        await page.eval(`window.umamiCalls = [], window.umami = { track: (name, data) => window.umamiCalls.push([name, data && data.group]) }, true`);
+        await page.waitFor(`document.querySelectorAll('.ev-card').length > 0 && window.umamiCalls.length === 1`, 5000);
+        await page.eval(`selectPlan('WMT26AX1S1', 'WMT26AX1S1'), true`);
+        await page.waitFor(`window.umamiCalls.length === 2`);
+        await page.eval(`selectPlan('WMT26AX3S1', 'WMT26AX3S1'), true`);
+        await page.waitFor(`document.querySelectorAll('.ev-card').length > 0`);
+        await new Promise(r => setTimeout(r, 300));
+        assert.deepEqual(await page.eval(`window.umamiCalls`), [['plan', 'WMT26AX3S1'], ['plan', 'WMT26AX1S1']]);
+    } finally {
+        await page.blockURLs([]);
+    }
+    assert.deepEqual(page.errors, []);
+});
