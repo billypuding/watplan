@@ -55,9 +55,6 @@ async function staleWhileRevalidate(event, request, key, fresh) {
         }
         return response;
     });
-    if (cached && fresh) {
-        return Promise.race([network, new Promise(r => setTimeout(() => r(cached), 2000))]).catch(() => cached);
-    }
     if (cached) {
         event.waitUntil(network.catch(() => undefined));
         return cached;

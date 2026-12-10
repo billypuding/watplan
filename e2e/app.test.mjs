@@ -1,6 +1,6 @@
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { startServer, startBrowser, chromePath } from './harness.mjs';
+import { startServer, startBrowser, startSlowProxy, chromePath } from './harness.mjs';
 
 const skip = chromePath ? false : 'brak Chrome (ustaw CHROME_PATH)';
 let server;
@@ -235,7 +235,7 @@ test('strona grupy na komputerze: tydzień z serwera taki sam jak z JS, bez prze
     await page.blockURLs([]);
 });
 
-test('strona grupy: service worker najpierw pyta sieć, a offline podaje zapisaną kopię', { skip }, async () => {
+test('strona grupy: service worker podaje zapisaną kopię, także offline', { skip }, async () => {
     await page.goto(server.base + '/plan/WMT26AX3S1');
     await page.waitFor(`navigator.serviceWorker.controller !== null`, 10000).catch(() => undefined);
     await page.goto(server.base + '/plan/WMT26AX3S1');
@@ -248,6 +248,26 @@ test('strona grupy: service worker najpierw pyta sieć, a offline podaje zapisan
         assert.match(await page.eval('document.title'), /WMT26AX3S1/);
     } finally {
         await page.offline(false);
+    }
+    assert.deepEqual(page.errors, []);
+});
+
+test('strona grupy przy wolnej sieci otwiera się od razu z zapisanej kopii', { skip }, async () => {
+    const slow = await startSlowProxy(server.base);
+    try {
+        await page.goto(slow.base + '/plan/WMT26AX3S1');
+        await page.waitFor(`navigator.serviceWorker.controller !== null`, 10000).catch(() => undefined);
+        await page.goto(slow.base + '/plan/WMT26AX3S1');
+        await page.waitFor(`document.querySelectorAll('.ev-card').length > 0`);
+        await page.waitFor(`caches.keys().then(async keys => { for (const k of keys) { if (await (await caches.open(k)).match('/plan/WMT26AX3S1')) return true; } return false; })`, 10000);
+        slow.state.delay = 3000;
+        await page.eval(`location.href = '/plan/WMT26AX3S1', true`);
+        await page.waitFor(`performance.getEntriesByType('navigation')[0]?.responseEnd > 0 && document.querySelectorAll('.ev-card').length > 0`, 10000);
+        const shown = await page.eval(`performance.getEntriesByType('navigation')[0].responseEnd`);
+        assert.ok(shown < 1500, `strona z zapisanej kopii po ${Math.round(shown)} ms, chcę < 1500 ms`);
+    } finally {
+        slow.state.delay = 0;
+        slow.stop();
     }
     assert.deepEqual(page.errors, []);
 });

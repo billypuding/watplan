@@ -10,6 +10,27 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 export const FIXED_NOW = '2026-11-19T10:15:00+01:00';
 
+export async function startSlowProxy(target) {
+    const { createServer: createHTTPServer, request } = await import('node:http');
+    const upstream = new URL(target);
+    const state = { delay: 0, match: /^\/plan\// };
+    const srv = createHTTPServer((req, res) => {
+        const forward = () => {
+            const up = request({ host: upstream.hostname, port: upstream.port, path: req.url, method: req.method, headers: { ...req.headers, host: upstream.host } }, (r) => {
+                res.writeHead(r.statusCode, r.headers);
+                r.pipe(res);
+            });
+            up.on('error', () => res.destroy());
+            req.pipe(up);
+        };
+        if (state.delay && state.match.test(req.url)) setTimeout(forward, state.delay);
+        else forward();
+    });
+    const port = await freePort();
+    await new Promise(resolve => srv.listen(port, '127.0.0.1', resolve));
+    return { base: `http://127.0.0.1:${port}`, state, stop: () => srv.close() };
+}
+
 const CHROME_PATHS = [
     process.env.CHROME_PATH,
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
