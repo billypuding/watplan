@@ -12,7 +12,7 @@ import (
 	"github.com/billypuding/watplan/internal/model"
 )
 
-const ParserVersion = 8
+const ParserVersion = 9
 
 var misparsedRoomRe = regexp.MustCompile(`\b[A-Z]{3}\d{2}[A-Z]{2}\d[A-Z]\d\b|\b\d[Pp][Ll]/\d+[Kk][Pp]\b`)
 
@@ -50,6 +50,23 @@ func shortTeachers(events []model.Event) bool {
 	return false
 }
 
+func sharedUntypedTeacher(events []model.Event) bool {
+	subjects := map[string]map[string]bool{}
+	for _, e := range events {
+		if e.Type != "" || e.Teacher == "" {
+			continue
+		}
+		if subjects[e.Teacher] == nil {
+			subjects[e.Teacher] = map[string]bool{}
+		}
+		subjects[e.Teacher][e.Subject] = true
+		if len(subjects[e.Teacher]) >= 3 {
+			return true
+		}
+	}
+	return false
+}
+
 func Garbled(v any) bool {
 	data, err := json.Marshal(v)
 	return err == nil && strings.ContainsRune(string(data), unicode.ReplacementChar)
@@ -62,7 +79,7 @@ func NeedsReparse(plan model.Plan) bool {
 	if plan.Parser >= ParserVersion {
 		return false
 	}
-	return Misparsed(plan.Events) || plan.Parser >= 2 && shortTeachers(plan.Events)
+	return Misparsed(plan.Events) || plan.Parser >= 2 && (shortTeachers(plan.Events) || sharedUntypedTeacher(plan.Events))
 }
 
 var (

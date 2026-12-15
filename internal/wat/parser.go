@@ -29,6 +29,16 @@ var typeMap = map[string]string{
 	"DYS": "dyspozycja",
 }
 
+func typeKey(s string) string {
+	if typeMap[s] != "" || s == "E" || s == "Ep" {
+		return s
+	}
+	if t := strings.TrimSuffix(s, "."); t != s && (typeMap[t] != "" || t == "E" || t == "Ep") {
+		return t
+	}
+	return ""
+}
+
 var ignoredFields = map[string]bool{
 	"X":   true,
 	"REZ": true,
@@ -135,24 +145,25 @@ func parseCellFields(cell Cell, subjects map[string]string, index *teacherIndex,
 	for i, f := range fields {
 		field := f.text
 		teacherName, strong := index.strong(field)
+		kind := typeKey(field)
 
 		if i == 0 {
 			rawSubjectAbbr = field
 		}
-		if typeMap[field] != "" {
-			rawTypeAbbr = field
+		if kind != "" {
+			rawTypeAbbr = kind
 		}
 
 		switch {
 		case subjects[field] != "":
 			event.Subject = subjects[field]
 			rawSubjectAbbr = field
-		case typeMap[field] != "":
-			event.Type = typeMap[field]
+		case typeMap[kind] != "":
+			event.Type = typeMap[kind]
 		case ignoredFields[field]:
-		case field == "E" || field == "Ep":
+		case kind == "E" || kind == "Ep":
 			if event.Type != "" {
-				event.Type += " (" + field + ")"
+				event.Type += " (" + kind + ")"
 			} else {
 				event.Type = "Egzamin"
 			}

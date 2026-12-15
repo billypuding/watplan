@@ -61,16 +61,26 @@ func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence
 	people := make(subjectPeople)
 
 	var currentSubject string
+	var spanName string
+	spanEnd := -1
 
 	for _, row := range grid {
 		var abbr, name string
+		rowIndex := -1
 
 		for _, cell := range row {
+			rowIndex = cell.Row
 			if cell.Col == legendCol {
 				abbr = cleanText(cell.Text)
 			} else if cell.Col == legendCol+1 {
 				name = cleanText(cell.Text)
+				if cell.RowSpan > 1 {
+					spanName, spanEnd = name, cell.Row+cell.RowSpan
+				}
 			}
+		}
+		if name == "" && abbr != "" && rowIndex >= 0 && rowIndex < spanEnd {
+			name = spanName
 		}
 
 		if abbr == "" || name == "" || abbr == "&nbsp" {
@@ -83,7 +93,7 @@ func buildLegend(grid [][]Cell, legendCol int, evidence map[string]*abbrEvidence
 
 		parts := strings.Fields(abbr)
 		if len(parts) >= 2 && isTypeToken(parts[0]) && isNumeric(parts[1]) {
-			classType := parts[0]
+			classType := typeKey(parts[0])
 			if currentSubject != "" && name != "" {
 				if subjectTeachers[currentSubject] == nil {
 					subjectTeachers[currentSubject] = make(map[string]string)
@@ -127,8 +137,7 @@ func legendNames(grid [][]Cell, legendCol int) []string {
 }
 
 func isTypeToken(s string) bool {
-	_, exists := typeMap[s]
-	return exists
+	return typeKey(s) != ""
 }
 
 func isNumeric(s string) bool {
